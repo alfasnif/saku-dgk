@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saku IT Kantor</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5fa;--card:#fff;--ink:#14213d;--mute:#64708a;--line:#e3e7f0;--navy:#14305c;--soft:#e8eefb;--warn:#c2410c;color-scheme:light}
+:root.dark{--bg:#0f1626;--card:#19233a;--ink:#eaf0fb;--mute:#9aa7c2;--line:#2b3858;--soft:#24345a;--warn:#fdba74;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;display:flex;min-height:100vh}
+aside{width:220px;background:var(--card);border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+.logo{font-weight:800;font-size:1.3rem;margin:0 8px 16px}.logo span{color:#e8901c}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 14px}
+button{cursor:pointer;font-weight:600}
+nav{display:grid;gap:4px}nav button{display:flex;align-items:center;gap:10px;border:0;border-radius:99px;padding:8px;text-align:left}
+nav button.on{background:var(--soft)}nav i{font-style:normal;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg)}
+.on i{background:var(--navy)}
+main{flex:1;min-width:0;max-width:1000px;margin:auto;padding:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px 22px;margin-bottom:14px;box-shadow:0 8px 24px #14305c12}
+.hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{margin:0;font-size:2rem;line-height:1.2}.hero p{margin:6px 0 0;color:var(--mute)}
+.clock{background:var(--navy);color:#fff;border-radius:18px;padding:12px 24px;text-align:center}.clock b{display:block;font-size:2rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#q{flex:1;min-width:180px}
+.main{background:var(--navy);border-color:var(--navy);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
+.stats button{text-align:left;padding:16px;border-radius:20px}.stats b{display:block;font-size:2rem}
+.item h2{margin:0;font-size:1.15rem}.item p{margin:2px 0;color:var(--mute);overflow-wrap:anywhere}.item .warn{color:var(--warn);font-weight:600}
+form.card{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}form[hidden],[hidden]{display:none!important}
+label{display:grid;gap:4px;font-size:.9rem;color:var(--mute)}
+@media(max-width:720px){body{display:block}aside{position:static;width:auto;height:auto;padding:10px}nav{display:flex;overflow-x:auto}nav button{flex:none;padding-right:14px}main{padding:12px}h1{font-size:1.6rem}}
+</style></head><body>
+<aside><div class="logo">Saku <span>IT</span></div><nav id="nav"></nav>
+<div class="row"><button id="theme">Ganti tema</button><button id="backup">Unduh cadangan</button><button id="restore">Pulihkan</button><input type="file" id="file" accept=".json" hidden></div></aside>
+<main>
+<section class="card hero"><div><h1 id="hi"></h1><p id="sub"></p></div><div class="clock"><b id="time"></b><span id="date"></span></div></section>
+<p id="msg" role="status"></p>
+<div class="row"><input id="q" type="search" placeholder="Cari aset, akun, atau langganan" aria-label="Cari"><button id="add" class="main">Tambah data</button><button id="csv">Unduh CSV</button></div>
+<form id="f" class="card" hidden></form>
+<div id="list"></div>
+</main>
+<script>
+const T={
+home:['Beranda','🏠'],
+aset:['Aset','💻','Kode aset','Jenis','Merek dan model','Nomor seri','Pemakai','Lokasi','Tanggal beli|date','Garansi sampai|date','Kondisi|Baik,Perlu servis,Rusak,Cadangan'],
+langganan:['Langganan','📅','Nama layanan','Vendor','Biaya','Siklus bayar|Bulanan,Tahunan,Sekali bayar','Jatuh tempo|date','Kontak vendor','Catatan'],
+akun:['Akun','🔑','Nama layanan','Alamat login','Username','Penanggung jawab','Siapa yang punya akses','Email/HP pemulihan','Lokasi password (jangan tulis passwordnya)'],
+servis:['Servis','🛠️','Kode aset','Tanggal|date','Keluhan','Tindakan','Biaya','Status|Selesai,Diproses,Menunggu']};
+const KEY='saku-it-data',$=id=>document.getElementById(id);
+let tab='home',edit=null,rows=[],locked=false;
+try{rows=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){locked=true;$('msg').textContent='Data tersimpan tidak bisa dibaca. Penyimpanan dikunci agar data lama tidak tertimpa.'}
+const fields=k=>T[k].slice(2).map(s=>s.split('|'));
+function el(t,x,p,c){const e=document.createElement(t);if(x)e.textContent=x;if(c)e.className=c;if(p)p.append(e);return e}
+function save(next){if(locked)return false;try{localStorage.setItem(KEY,JSON.stringify(next));rows=next;return true}catch(e){$('msg').textContent='Gagal menyimpan. Penyimpanan browser penuh atau diblokir.';return false}}
+function days(r){const d=r.v['Jatuh tempo']||r.v['Garansi sampai'];return d?Math.ceil((new Date(d+'T23:59:59')-Date.now())/864e5)-1:null}
+function shown(){const q=$('q').value.toLowerCase();return rows.filter(r=>{const hit=JSON.stringify(Object.values(r.v)).toLowerCase().includes(q);if(tab!=='home')return r.type===tab&&hit;const d=days(r);return q?hit:d!==null&&d<=30})}
+function draw(){
+ $('nav').textContent='';
+ for(const k in T){const b=el('button','',$('nav'),k===tab?'on':'');el('i',T[k][1],b);el('span',T[k][0],b);b.onclick=()=>go(k)}
+ const L=$('list'),home=tab==='home';L.textContent='';$('add').hidden=$('csv').hidden=home;
+ if(home&&!$('q').value){const s=el('div','',L,'stats');for(const k in T){if(k==='home')continue;const b=el('button',T[k][1]+' '+T[k][0],s);el('b',rows.filter(r=>r.type===k).length,b);b.onclick=()=>go(k)}el('h2','Perlu perhatian dalam 30 hari',L)}
+ const list=shown();
+ for(const r of list){
+  const a=el('article','',L,'card item'),F=fields(r.type);el('h2',T[r.type][1]+' '+(r.v[F[0][0]]||'(tanpa nama)'),a);
+  for(const [n] of F.slice(1))if(r.v[n])el('p',n+': '+r.v[n],a);
+  const d=days(r);if(d!==null&&d<=30)el('p',d<0?'Sudah lewat '+-d+' hari':d===0?'Jatuh tempo hari ini':d+' hari lagi',a,'warn');
+  const bar=el('div','',a,'row');el('button','Ubah',bar).onclick=()=>open(r);
+  const del=el('button','Hapus',bar);del.onclick=()=>{if(del.textContent==='Hapus'){del.textContent='Yakin hapus?';return}if(save(rows.filter(x=>x.id!==r.id)))draw()};
+ }
+ if(!list.length)el('p',home&&!$('q').value?'Aman, belum ada yang mendekati jatuh tempo.':'Belum ada data yang cocok.',L,'card');
+}
+function go(k){tab=k;$('q').value='';$('f').hidden=true;draw()}
+function open(r){
+ edit=r;const k=r?r.type:tab,f=$('f');f.textContent='';f.hidden=false;f.dataset.type=k;
+ for(const [n,t] of fields(k)){const l=el('label',n,f);let i;if(t&&t!=='date'){i=el('select','',l);t.split(',').forEach(o=>el('option',o,i))}else{i=el('input','',l);i.type=t||'text'}i.name=n;if(r&&r.v[n])i.value=r.v[n]}
+ f.elements[0].required=true;el('button','Simpan',f,'main');const c=el('button','Batal',f);c.type='button';c.onclick=()=>f.hidden=true;f.scrollIntoView();f.elements[0].focus();
+}
+$('f').onsubmit=e=>{e.preventDefault();const r={id:edit?edit.id:Date.now().toString(36),type:e.target.dataset.type,v:Object.fromEntries(new FormData(e.target))};
+ if(save(edit?rows.map(x=>x.id===r.id?r:x):[...rows,r])){e.target.hidden=true;$('msg').textContent='Data tersimpan.';draw()}};
+function download(name,text,type){const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href)}
+$('add').onclick=()=>open(null);$('q').oninput=draw;
+$('csv').onclick=()=>{const F=fields(tab).map(x=>x[0]),q=s=>{s=String(s||'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};download(tab+'.csv','\ufeff'+[F,...shown().map(r=>F.map(n=>r.v[n]))].map(a=>a.map(q).join(',')).join('\n'),'text/csv')};
+$('backup').onclick=()=>download('cadangan-saku-it.json',JSON.stringify(rows),'application/json');
+$('restore').onclick=()=>$('file').click();
+$('file').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!Array.isArray(data)||!data.every(r=>r&&r.id&&r.type!=='home'&&Object.hasOwn(T,r.type)&&r.v))throw 0;
+ const map=new Map([...rows,...data].map(r=>[r.id,r]));if(save([...map.values()])){$('msg').textContent='Cadangan dipulihkan.';draw()}}catch(x){$('msg').textContent='File cadangan tidak valid.'}e.target.value=''};
+$('theme').onclick=()=>{const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('saku-it-tema',d?'dark':'light')}catch(e){}};
+try{if(localStorage.getItem('saku-it-tema')==='dark')document.documentElement.classList.add('dark')}catch(e){}
+function tick(){const n=new Date(),h=n.getHours();$('hi').textContent='Selamat '+(h<11?'pagi':h<15?'siang':h<18?'sore':'malam')+', Tim IT!';$('sub').textContent=rows.length+' data tercatat. Yuk, rapikan inventaris kantor.';$('time').textContent=n.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'});$('date').textContent=n.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}
+tick();setInterval(tick,1000);draw();
+</script></body></html>
